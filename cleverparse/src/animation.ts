@@ -84,7 +84,8 @@ export function animateSpring(
   let velocity = 0;
   
   // Initialize from current computed style
-  const initial = getComputedStyle(element)[getCSSProperty(property)];
+  const cssProps = getComputedStyle(element) as unknown as Record<string, string>;
+  const initial = cssProps[getCSSProperty(property)] || '';
   if (property === 'scale') {
     value = initial === 'none' ? 1 : parseFloat(initial);
   } else if (property === 'opacity') {
