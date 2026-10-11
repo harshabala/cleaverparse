@@ -267,7 +267,7 @@ export function getAnimationConfig(preferred: SpringConfig): SpringConfig {
 - [ ] **Step 4: Commit**
 
 ```bash
-cd /Users/harshabalakrishnan/Documents/CleaverParse/cleverparse
+cd <local-path>
 git add src/animation.ts
 git commit -m "feat: add spring physics animation utility"
 ```
@@ -442,7 +442,7 @@ git commit -m "feat: add spring physics animation utility"
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/harshabalakrishnan/Documents/CleaverParse/cleverparse
+cd <local-path>
 git add src/styles.css
 git commit -m "feat: add animation stylesheet with spring keyframes"
 ```
@@ -600,7 +600,7 @@ Note: Remove the `log()` call and set text directly on entry to apply error clas
 - [ ] **Step 7: Commit**
 
 ```bash
-cd /Users/harshabalakrishnan/Documents/CleaverParse/cleverparse
+cd <local-path>
 git add src/modal.ts
 git commit -m "feat: add progress bar and spring animations to modal"
 ```
@@ -638,7 +638,7 @@ const basesContainer = basesDetails.createDiv({ cls: "cleverparse-settings-conte
 - [ ] **Step 3: Commit**
 
 ```bash
-cd /Users/harshabalakrishnan/Documents/CleaverParse/cleverparse
+cd <local-path>
 git add src/settings.ts
 git commit -m "feat: add spring animations to settings UI"
 ```
@@ -729,7 +729,7 @@ if (onProgress) {
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/harshabalakrishnan/Documents/CleaverParse/cleverparse
+cd <local-path>
 git add src/main.ts src/commands.ts esbuild.config.mjs
 git commit -m "feat: inject animation stylesheet and add status bar pulse"
 ```
@@ -744,7 +744,7 @@ git commit -m "feat: inject animation stylesheet and add status bar pulse"
 - [ ] **Step 1: Run esbuild to verify CSS bundles correctly**
 
 ```bash
-cd /Users/harshabalakrishnan/Documents/CleaverParse/cleverparse
+cd <local-path>
 npm run build
 ```
 
