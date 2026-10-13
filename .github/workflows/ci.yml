@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cleverparse
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: cleverparse/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run release:artifacts
+      - name: Dependency audit (production-relevant severity)
+        run: npm audit --audit-level=high
+      - uses: actions/upload-artifact@v4
+        if: matrix.node-version == 22
+        with:
+          name: cleverparse-release-files
+          path: |
+            cleverparse/release/main.js
+            cleverparse/release/manifest.json
+            cleverparse/release/styles.css

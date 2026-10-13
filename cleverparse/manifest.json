@@ -2,10 +2,9 @@
   "id": "cleverparse",
   "name": "CleverParse",
   "version": "1.0.0",
-  "minAppVersion": "1.6.0",
+  "minAppVersion": "1.7.2",
   "description": "Turns PDFs, Office documents, and images into Bases-ready Markdown notes using local LiteParse.",
   "author": "CleverParse",
-  "authorUrl": "https://github.com/YOURUSERNAME/obsidian-cleverparse",
+  "authorUrl": "https://github.com/harshabala",
   "isDesktopOnly": true
 }
-
