@@ -82,7 +82,13 @@ export function animateSpring(
 ): () => void {
   let value: number;
   let velocity = 0;
-  
+
+  if (prefersReducedMotion()) {
+    applyCSSProperty(element, property, targetValue);
+    onComplete?.();
+    return () => {};
+  }
+
   // Initialize from current computed style
   const cssProps = getComputedStyle(element) as unknown as Record<string, string>;
   const initial = cssProps[getCSSProperty(property)] || '';
@@ -94,7 +100,7 @@ export function animateSpring(
     value = parseFloat(initial) || 0;
   }
   
-  let rafId: number;
+  let rafId = 0;
   let cancelled = false;
   
   function tick() {
@@ -107,18 +113,18 @@ export function animateSpring(
     applyCSSProperty(element, property, value);
     
     if (!springIsDone(value, velocity, targetValue)) {
-      rafId = requestAnimationFrame(tick);
+      rafId = window.requestAnimationFrame(tick);
     } else {
       applyCSSProperty(element, property, targetValue);
       onComplete?.();
     }
   }
   
-  rafId = requestAnimationFrame(tick);
+  rafId = window.requestAnimationFrame(tick);
   
   return () => {
     cancelled = true;
-    cancelAnimationFrame(rafId);
+    window.cancelAnimationFrame(rafId);
   };
 }
 
@@ -162,7 +168,7 @@ export function addTemporaryClass(
   duration: number = 300
 ): void {
   element.classList.add(className);
-  setTimeout(() => element.classList.remove(className), duration);
+  window.setTimeout(() => element.classList.remove(className), duration);
 }
 
 /**
@@ -174,10 +180,13 @@ export function animateCSSVariable(
   targetValue: number,
   config: SpringConfig = DEFAULT_SPRING
 ): () => void {
-  const initial = parseFloat(
-    getComputedStyle(element).getPropertyValue(variableName) || '0'
-  );
-  
+  if (prefersReducedMotion()) {
+    element.style.setProperty(variableName, String(targetValue));
+    return () => {};
+  }
+
+  const initial = parseFloat(getComputedStyle(element).getPropertyValue(variableName)) || 0;
+
   let value = initial;
   let velocity = 0;
   let rafId: number;
@@ -193,17 +202,17 @@ export function animateCSSVariable(
     element.style.setProperty(variableName, String(value));
     
     if (!springIsDone(value, velocity, targetValue)) {
-      rafId = requestAnimationFrame(tick);
+      rafId = window.requestAnimationFrame(tick);
     } else {
       element.style.setProperty(variableName, String(targetValue));
     }
   }
   
-  rafId = requestAnimationFrame(tick);
+  rafId = window.requestAnimationFrame(tick);
   
   return () => {
     cancelled = true;
-    cancelAnimationFrame(rafId);
+    window.cancelAnimationFrame(rafId);
   };
 }
 
@@ -211,7 +220,8 @@ export function animateCSSVariable(
  * Check if user prefers reduced motion.
  */
 export function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /**

@@ -1,143 +1,134 @@
 import { App, Modal, Setting } from "obsidian";
+import { animateCSSVariable } from "./animation";
+import type { CleverParseSettings } from "./core";
 
 export class ProgressModal extends Modal {
-    contentContainer!: HTMLElement;
-    logContainer!: HTMLElement;
-    cancelBtn!: HTMLButtonElement;
-    progressFill!: HTMLElement;
-    onCancel: () => void;
-    totalFiles: number;
-    parsedCount: number;
+    private logContainer!: HTMLElement;
+    private progressBar!: HTMLElement;
+    private cancelBtn!: HTMLButtonElement;
+    private summaryEl!: HTMLElement;
+    private parsedCount = 0;
+    private opened = false;
+    private closed = false;
+    private finished = false;
+    private cancelSpring?: () => void;
 
-    constructor(app: App, totalFiles: number, onCancel: () => void) {
+    constructor(
+        app: App,
+        private readonly totalFiles: number,
+        private readonly onCancel: () => void,
+        private readonly settings: Pick<CleverParseSettings, "disableAnimations">,
+    ) {
         super(app);
-        this.totalFiles = totalFiles;
-        this.parsedCount = 0;
-        this.onCancel = onCancel;
     }
 
     onOpen() {
+        this.opened = true;
         const { contentEl, titleEl } = this;
-        titleEl.setText("CleverParse Progress");
+        titleEl.setText("CleverParse progress");
+        contentEl.toggleClass("cleverparse-no-motion", this.settings.disableAnimations);
 
-        this.contentContainer = contentEl.createDiv({ cls: "cleverparse-progress-container" });
-        
-        const summary = this.contentContainer.createEl("h4");
-        summary.setText(`Parsing ${this.totalFiles} document(s)...`);
+        const container = contentEl.createDiv({ cls: "cleverparse-progress-container" });
+        this.summaryEl = container.createEl("h4", { text: `Parsing ${this.totalFiles} document(s)...` });
 
-        const progressBar = this.contentContainer.createDiv({ cls: "cleverparse-progress-bar" });
-        this.progressFill = progressBar.createDiv({ cls: "cleverparse-progress-fill" });
-        this.progressFill.style.width = "0%";
+        this.progressBar = container.createDiv({ cls: "cleverparse-progress-bar" });
+        this.progressBar.setAttribute("role", "progressbar");
+        this.progressBar.setAttribute("aria-valuemin", "0");
+        this.progressBar.setAttribute("aria-valuemax", String(this.totalFiles));
+        this.progressBar.setAttribute("aria-valuenow", "0");
+        this.progressBar.createDiv({ cls: "cleverparse-progress-fill" });
 
-        this.logContainer = this.contentContainer.createDiv({ cls: "cleverparse-log", attr: { style: "max-height: 200px; overflow-y: auto; margin: 10px 0; padding: 10px; background: var(--background-secondary); border-radius: 4px;" } });
+        this.logContainer = container.createDiv({ cls: "cleverparse-log" });
+        this.logContainer.setAttribute("role", "log");
+        this.logContainer.setAttribute("aria-live", "polite");
 
-        new Setting(contentEl)
-            .addButton(btn => {
-                btn.setButtonText("Cancel")
-                   .setWarning()
-                   .onClick(() => {
-                       this.log("Cancelling operation...");
-                       this.onCancel();
-                       this.close();
-                   });
-                this.cancelBtn = btn.buttonEl;
+        new Setting(contentEl).addButton((btn) => {
+            // mod-warning is set directly: setDestructive() needs Obsidian 1.13, but we support 1.7.2+.
+            btn.buttonEl.addClass("mod-warning");
+            btn.setButtonText("Cancel").onClick(() => {
+                if (this.finished) {
+                    this.close();
+                    return;
+                }
+                this.log("Cancelling after the current files finish...");
+                btn.setDisabled(true);
+                this.onCancel();
             });
+            this.cancelBtn = btn.buttonEl;
+        });
     }
 
     onClose() {
-        const { contentEl } = this;
-        contentEl.empty();
+        this.closed = true;
+        this.cancelSpring?.();
+        this.contentEl.empty();
     }
 
-    updateProgress(percent: number) {
-        if (this.progressFill) {
-            this.progressFill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
-        }
+    private get live(): boolean {
+        return this.opened && !this.closed;
     }
 
-    log(message: string, isError: boolean = false) {
-        if (!this.logContainer) return;
-        const entryCount = this.logContainer.children.length;
-        const entry = this.logContainer.createDiv({ cls: "cleverparse-log-entry" });
-        if (entryCount <= 10) {
-            entry.style.animationDelay = `${entryCount * 50}ms`;
-        }
-        entry.setText(message);
-        if (isError) {
-            entry.style.color = "var(--text-error)";
+    private setProgress(done: number) {
+        this.progressBar.setAttribute("aria-valuenow", String(done));
+        const percent = (done / this.totalFiles) * 100;
+        this.cancelSpring?.();
+        if (this.settings.disableAnimations) {
+            this.progressBar.setCssProps({ "--cleverparse-progress": String(percent) });
         } else {
-            entry.style.color = "var(--text-muted)";
+            this.cancelSpring = animateCSSVariable(this.progressBar, "--cleverparse-progress", percent);
         }
+    }
+
+    log(message: string, isError = false) {
+        if (!this.live) return;
+        const entry = this.logContainer.createDiv({ cls: "cleverparse-log-entry", text: message });
+        entry.toggleClass("cleverparse-error-text", isError);
         this.logContainer.scrollTop = this.logContainer.scrollHeight;
     }
 
     addSuccessItem(fileName: string, targetPath: string) {
         this.parsedCount++;
-        this.log(`✅ ${fileName} parsed successfully.`);
-        
-        const percent = (this.parsedCount / this.totalFiles) * 100;
-        this.updateProgress(percent);
-        
-        const entries = this.logContainer.querySelectorAll('.cleverparse-log-entry');
-        const lastEntry = entries[entries.length - 1];
-        if (lastEntry) {
-            lastEntry.classList.add('cleverparse-success-item');
-            const checkmark = lastEntry.querySelector('span');
-            if (checkmark) {
-                setTimeout(() => {
-                    checkmark.classList.add('cleverparse-check-pulse');
-                }, 50);
-            }
-        }
-        
-        const itemRow = this.logContainer.createDiv({ 
-            cls: "cleverparse-success-item",
-            attr: { style: "display: flex; justify-content: space-between; align-items: center; margin-top: 5px;" }
-        });
-        itemRow.style.animationDelay = '100ms';
-        
-        const fileSpan = itemRow.createSpan({ text: `Parsed: ${fileName}` });
-        
-        const openBtn = itemRow.createEl("button", { 
-            text: "Open note", 
-            cls: "mod-cta cleverparse-open-btn cleverparse-open-btn-enter" 
-        });
-        openBtn.style.animationDelay = '200ms';
-        openBtn.style.padding = "4px 12px";
-        openBtn.style.fontSize = "0.8em";
-        openBtn.onclick = async () => {
-            const file = this.app.vault.getAbstractFileByPath(targetPath);
+        if (!this.live) return;
+        this.setProgress(this.parsedCount);
+
+        const row = this.logContainer.createDiv({ cls: "cleverparse-success-item cleverparse-result-row" });
+        row.createSpan({ text: `Parsed: ${fileName}` });
+        const openBtn = row.createEl("button", { text: "Open note", cls: "mod-cta cleverparse-open-btn cleverparse-open-btn-enter" });
+        openBtn.addEventListener("click", () => {
+            const file = this.app.vault.getFileByPath(targetPath);
             if (file) {
-                await this.app.workspace.getLeaf(true).openFile(file as any);
+                void this.app.workspace.getLeaf(true).openFile(file);
                 this.close();
             }
-        };
-
-        if (this.parsedCount >= this.totalFiles) {
-            this.titleEl.setText("CleverParse Finished");
-            this.cancelBtn.innerText = "Close";
-            this.cancelBtn.className = "mod-cta";
-            this.cancelBtn.onclick = () => this.close();
-        }
+        });
+        this.logContainer.scrollTop = this.logContainer.scrollHeight;
     }
 
     addErrorItem(fileName: string, errorMessage: string) {
         this.parsedCount++;
-        
-        const percent = (this.parsedCount / this.totalFiles) * 100;
-        this.updateProgress(percent);
-        
-        const entry = this.logContainer.createDiv({ 
-            cls: "cleverparse-log-entry cleverparse-error-item",
-            attr: { style: "color: var(--text-error);" }
+        if (!this.live) return;
+        this.setProgress(this.parsedCount);
+        this.logContainer.createDiv({
+            cls: "cleverparse-log-entry cleverparse-error-item cleverparse-error-text",
+            text: `Failed: ${fileName} - ${errorMessage}`,
         });
-        entry.setText(`❌ Failed: ${fileName} - ${errorMessage}`);
         this.logContainer.scrollTop = this.logContainer.scrollHeight;
-        
-        if (this.parsedCount >= this.totalFiles) {
-            this.titleEl.setText("CleverParse Finished (with errors)");
-            this.cancelBtn.innerText = "Close";
-            this.cancelBtn.onclick = () => this.close();
-        }
+    }
+
+    markSkipped(fileName: string) {
+        this.log(`Skipped (cancelled): ${fileName}`);
+    }
+
+    /** Called once all workers have stopped. */
+    finish(cancelled: boolean) {
+        this.finished = true;
+        if (!this.live) return;
+        const hasErrors = this.logContainer.querySelector(".cleverparse-error-item") !== null;
+        this.titleEl.setText(cancelled ? "CleverParse cancelled" : hasErrors ? "CleverParse finished (with errors)" : "CleverParse finished");
+        this.summaryEl.setText(cancelled ? "Cancelled." : `Processed ${this.parsedCount} of ${this.totalFiles} document(s).`);
+        this.cancelBtn.disabled = false;
+        this.cancelBtn.setText("Close");
+        this.cancelBtn.removeClass("mod-warning");
+        this.cancelBtn.addClass("mod-cta");
     }
 }

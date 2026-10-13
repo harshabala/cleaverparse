@@ -1,63 +1,58 @@
-import { App, normalizePath, TFile } from "obsidian";
-import { exec } from "child_process";
+import { App, FileSystemAdapter, TFile } from "obsidian";
+import { execFile } from "child_process";
 import { promisify } from "util";
+import { isSupportedPath } from "./core";
 
-const execPromise = promisify(exec);
+const execFileAsync = promisify(execFile);
 
-/**
- * Checks if a file extension is supported by CleverParse.
- */
-export function isSupportedFile(file: TFile | string): boolean {
-    const ext = (typeof file === "string" ? file.split(".").pop() : file.extension)?.toLowerCase() || "";
-    return ["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "jpg", "jpeg", "png", "tiff"].includes(ext);
+export { yamlEscape } from "./core";
+
+/** Checks whether a vault file has an extension CleverParse can ingest. */
+export function isSupportedFile(file: TFile): boolean {
+    return isSupportedPath(file.path);
 }
 
-/**
- * Resolves an absolute path on the filesystem from an Obsidian vault path.
- */
-export async function getAbsolutePath(app: App, relativePath: string): Promise<string> {
+/** Resolves the absolute filesystem path of a vault file (desktop only). */
+export function getAbsolutePath(app: App, relativePath: string): string {
     const adapter = app.vault.adapter;
-    if (typeof (adapter as any).getBasePath === "function") {
-        return normalizePath((adapter as any).getBasePath() + "/" + relativePath);
+    if (!(adapter instanceof FileSystemAdapter)) {
+        throw new Error("CleverParse needs a local file-system vault (desktop).");
     }
-    return relativePath;
+    return adapter.getFullPath(relativePath);
 }
 
-/**
- * Attempts to automatically find the 'lit' binary on macOS if the default fails.
- */
-export async function detectLiteParsePath(configuredPath: string): Promise<string> {
-    const commonPaths = ["/usr/local/bin/lit", "/opt/homebrew/bin/lit", "/usr/bin/lit"];
-    
-    // First check the configured path
-    if (configuredPath !== "lit") {
-        try {
-            await execPromise(`${configuredPath} --version`);
-            return configuredPath;
-        } catch { /* proceed */ }
-    }
-
-    // Try default 'lit'
+async function works(bin: string): Promise<boolean> {
     try {
-        await execPromise(`lit --version`);
-        return "lit";
+        await execFileAsync(bin, ["--version"], { timeout: 10000, windowsHide: true });
+        return true;
     } catch {
-        // Fallback to common macOS binary locations if 'lit' failed
-        for (const p of commonPaths) {
-            try {
-                await execPromise(`${p} --version`);
-                return p;
-            } catch { continue; }
+        return false;
+    }
+}
+
+/** Returns the working `lit` executable: the configured path, `lit` on PATH, or a common install location. */
+const resolvedCache = new Map<string, string>();
+
+export async function detectLiteParsePath(configuredPath: string): Promise<string> {
+    const cached = resolvedCache.get(configuredPath);
+    if (cached) return cached;
+    const candidates = [configuredPath, "lit", "/usr/local/bin/lit", "/opt/homebrew/bin/lit", "/usr/bin/lit"];
+    for (const bin of new Set(candidates)) {
+        if (bin && await works(bin)) {
+            resolvedCache.set(configuredPath, bin);
+            return bin;
         }
     }
-    return configuredPath; 
+    return configuredPath;
 }
 
-/**
- * Escapes strings for safe inclusion in YAML frontmatter.
- */
-export function yamlEscape(str: string): string {
-    if (!str) return '""';
-    return `"${str.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, " ")}"`;
+/** Returns the `lit --version` output, or null if it cannot be run. */
+export async function getLiteParseVersion(configuredPath: string): Promise<string | null> {
+    const bin = await detectLiteParsePath(configuredPath);
+    try {
+        const { stdout } = await execFileAsync(bin, ["--version"], { timeout: 10000, windowsHide: true });
+        return String(stdout).trim().split("\n")[0] || null;
+    } catch {
+        return null;
+    }
 }
-

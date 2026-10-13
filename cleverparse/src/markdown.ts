@@ -1,113 +1,108 @@
 import { App, TFile, normalizePath } from "obsidian";
-import { ParseResult } from "./parser";
-import { CleverParseSettings } from "./settings";
-import { yamlEscape } from "./utils";
+import { buildNoteContent, buildPageContent, CleverParseSettings, countWords, ParseResult, summarize, PLUGIN_VERSION } from "./core";
+import { logError } from "./log";
+
+interface TemplaterApi {
+    templater?: { overwrite_file_commands?: (file: TFile) => Promise<void>; overwriteTemplate?: (template: TFile, target: TFile) => Promise<void> };
+}
+
+/** Creates every missing parent folder of `filePath`. */
+async function ensureParentFolder(app: App, filePath: string): Promise<void> {
+    const parts = normalizePath(filePath).split("/").slice(0, -1);
+    let current = "";
+    for (const part of parts) {
+        current = current ? `${current}/${part}` : part;
+        if (!app.vault.getAbstractFileByPath(current)) {
+            try {
+                await app.vault.createFolder(current);
+            } catch (e) {
+                // A concurrent worker may have created it in the meantime.
+                if (!app.vault.getAbstractFileByPath(current)) throw e;
+            }
+        }
+    }
+}
+
+async function writeText(app: App, path: string, data: string): Promise<TFile> {
+    const existing = app.vault.getAbstractFileByPath(path);
+    if (existing instanceof TFile) {
+        await app.vault.modify(existing, data);
+        return existing;
+    }
+    if (existing) throw new Error(`A folder already exists at ${path}.`);
+    await ensureParentFolder(app, path);
+    return app.vault.create(path, data);
+}
 
 export async function createMarkdownNote(
     app: App,
     targetPath: string,
     sourceFile: TFile,
     parseResult: ParseResult,
-    settings: CleverParseSettings
+    settings: CleverParseSettings,
 ): Promise<TFile | null> {
-    let content = parseResult.text;
-
-    if (settings.insertPageMarkers && parseResult.json?.pages) {
-        let pageContent = "";
-        parseResult.json.pages.forEach((page: any, i: number) => {
-            pageContent += `\n\n## Page ${i + 1}\n\n${page.text || ""}\n`;
-        });
-        content = pageContent.trim();
+    const body = buildPageContent(parseResult.pages, parseResult.text, settings.insertPageMarkers);
+    if (body.trim() === "") {
+        throw new Error(settings.enableOCR
+            ? "No text could be extracted from this file."
+            : "No text could be extracted. If this is a scanned document, enable OCR in CleverParse settings.");
     }
 
-    const summary = content.substring(0, 200).replace(/\n/g, " ") + (content.length > 200 ? "..." : "");
-    const cleanedTitle = (parseResult.metadata.detectedTitle || sourceFile.basename).replace(/[\\/:*?"<>|]/g, "");
+    const existing = app.vault.getAbstractFileByPath(targetPath);
+    const { content, fields } = buildNoteContent(sourceFile, parseResult, body, settings);
 
-    const frontmatterTemplate = `---
-title: ${yamlEscape(cleanedTitle)}
-aliases: [${yamlEscape(cleanedTitle)}]
-source_file: ${yamlEscape(sourceFile.name)}
-source_path: ${yamlEscape(sourceFile.path)}
-original_file_link: "[[${sourceFile.path}]]"
-parsed_at: "${new Date().toISOString()}"
-cleverparse_version: "1.0.0"
-tags: ["cleverparse", "parsed"]
-file_type: "${sourceFile.extension}"
-summary: ${yamlEscape(summary)}
-page_count: ${parseResult.metadata.pageCount}
-word_count: ${content.trim().split(/\s+/).length}
-has_ocr: ${settings.enableOCR}
-`;
+    // Write the note first so a failure never leaves an orphaned sidecar behind.
+    let targetFile: TFile;
+    if (existing instanceof TFile && !settings.overwriteMode) {
+        targetFile = existing;
+        await app.fileManager.processFrontMatter(targetFile, (fm: Record<string, unknown>) => {
+            fm.title = fields.title;
+            fm.aliases = [fields.title];
+            fm.source_file = sourceFile.name;
+            fm.source_path = sourceFile.path;
+            fm.original_file_link = `[[${sourceFile.path}]]`;
+            fm.parsed_at = fields.parsedAt;
+            fm.cleverparse_version = PLUGIN_VERSION;
+            fm.tags = Array.from(new Set([...(Array.isArray(fm.tags) ? fm.tags as string[] : []), "cleverparse", "parsed"]));
+            fm.file_type = sourceFile.extension;
+            fm.summary = summarize(body);
+            fm.page_count = parseResult.metadata.pageCount;
+            fm.word_count = countWords(body);
+            fm.has_ocr = settings.enableOCR;
 
-    let fullContent = frontmatterTemplate + "---\n\n# " + cleanedTitle + "\n\n" + content;
-
-    // Save JSON sidecar if enabled
-    if (settings.saveJsonSidecar && parseResult.json) {
-        const jsonPath = targetPath.replace(/\.md$/, ".json");
-        const existingJson = app.vault.getAbstractFileByPath(jsonPath);
-        if (existingJson) await app.vault.modify(existingJson as TFile, JSON.stringify(parseResult.json, null, 2));
-        else await app.vault.create(jsonPath, JSON.stringify(parseResult.json, null, 2));
-    }
-
-    let targetFile = app.vault.getAbstractFileByPath(targetPath);
-
-    if (!targetFile) {
-        targetFile = await app.vault.create(targetPath, fullContent);
-    } else if (targetFile instanceof TFile) {
-        if (settings.overwriteMode) {
-            await app.vault.modify(targetFile, fullContent);
-        } else {
-            await app.fileManager.processFrontMatter(targetFile, (fm: any) => {
-                fm.title = cleanedTitle;
-                fm.aliases = [cleanedTitle];
-                fm.source_file = sourceFile.name;
-                fm.source_path = sourceFile.path;
-                fm.original_file_link = `[[${sourceFile.path}]]`;
-                fm.parsed_at = new Date().toISOString();
-                fm.cleverparse_version = "1.0.0";
-                fm.tags = Array.from(new Set([...(fm.tags || []), "cleverparse", "parsed"]));
-                fm.file_type = sourceFile.extension;
-                fm.summary = summary;
-                fm.page_count = parseResult.metadata.pageCount;
-                fm.word_count = content.trim().split(/\s+/).length;
-                fm.has_ocr = settings.enableOCR;
-
-                if (settings.enableSmartProperties) {
-                    if (settings.enableDetectedTitle && parseResult.metadata.detectedTitle) fm.detected_title = parseResult.metadata.detectedTitle;
-                    if (settings.enableDocumentAuthor && parseResult.metadata.author) fm.document_author = parseResult.metadata.author;
-                    if (settings.enableDocumentCreated && parseResult.metadata.created) fm.document_created = parseResult.metadata.created;
-                    if (settings.enableDocumentModified && parseResult.metadata.modified) fm.document_modified = parseResult.metadata.modified;
-                    if (settings.enableLanguage && parseResult.metadata.language) fm.language = parseResult.metadata.language;
-                    if (settings.enableHasTables) fm.has_tables = parseResult.metadata.hasTables;
-                    if (settings.enableConfidenceScore) fm.confidence_score = parseResult.metadata.confidence;
-                }
-            });
-        }
-    }
-
-    if (targetFile instanceof TFile) {
-        // Trigger cache refresh
-        app.metadataCache.trigger("changed", targetFile);
-        app.metadataCache.trigger("resolve", targetFile);
-
-        // Run Templater if configured and plugin exists
-        if (settings.templaterTemplateName) {
-            const templater = (app as any).plugins.plugins["templater-obsidian"];
-            if (templater) {
-                const template = app.vault.getAbstractFileByPath(settings.templaterTemplateName);
-                if (template instanceof TFile) {
-                    try {
-                        await templater.templater.overwriteTemplate(template, targetFile);
-                    } catch (e) {
-                        console.error("Templater failed:", e);
-                    }
-                }
+            if (settings.enableSmartProperties) {
+                const m = parseResult.metadata;
+                if (settings.enableDetectedTitle && m.detectedTitle) fm.detected_title = m.detectedTitle;
+                if (settings.enableDocumentAuthor && m.author) fm.document_author = m.author;
+                if (settings.enableDocumentCreated && m.created) fm.document_created = m.created;
+                if (settings.enableDocumentModified && m.modified) fm.document_modified = m.modified;
+                if (settings.enableLanguage && m.language) fm.language = m.language;
+                if (settings.enableHasTables) fm.has_tables = m.hasTables;
+                if (settings.enableConfidenceScore) fm.confidence_score = m.confidence;
             }
-        }
-
-        return targetFile;
+        });
+    } else {
+        targetFile = await writeText(app, targetPath, content);
     }
-    return null;
+
+    if (settings.saveJsonSidecar && parseResult.json) {
+        await writeText(app, targetPath.replace(/\.md$/, ".json"), JSON.stringify(parseResult.json, null, 2));
+    }
+
+    await runTemplater(app, settings.templaterTemplateName, targetFile);
+    return targetFile;
 }
 
-
+async function runTemplater(app: App, templatePath: string, targetFile: TFile): Promise<void> {
+    if (!templatePath) return;
+    const plugins = (app as unknown as { plugins?: { plugins?: Record<string, TemplaterApi> } }).plugins?.plugins;
+    const templater = plugins?.["templater-obsidian"]?.templater;
+    const template = app.vault.getAbstractFileByPath(normalizePath(templatePath));
+    if (!templater?.overwriteTemplate || !(template instanceof TFile)) return;
+    try {
+        await templater.overwriteTemplate(template, targetFile);
+    } catch (e) {
+        // The note itself was written successfully; a template failure is not fatal.
+        logError("Templater failed", e);
+    }
+}
