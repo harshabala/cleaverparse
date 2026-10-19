@@ -1,143 +1,89 @@
-import { App, Modal, Setting } from "obsidian";
+import { App, Modal, Setting, TFile, ButtonComponent } from "obsidian";
 
 export class ProgressModal extends Modal {
-    contentContainer!: HTMLElement;
-    logContainer!: HTMLElement;
-    cancelBtn!: HTMLButtonElement;
-    progressFill!: HTMLElement;
-    onCancel: () => void;
-    totalFiles: number;
-    parsedCount: number;
+    private logContainer?: HTMLElement;
+    private progressFill?: HTMLElement;
+    private cancelBtn?: ButtonComponent;
+    private finished = 0;
+    private failed = 0;
+    private closed = false;
 
-    constructor(app: App, totalFiles: number, onCancel: () => void) {
+    constructor(app: App, private totalFiles: number, private onCancel: () => void) {
         super(app);
-        this.totalFiles = totalFiles;
-        this.parsedCount = 0;
-        this.onCancel = onCancel;
     }
 
     onOpen() {
         const { contentEl, titleEl } = this;
-        titleEl.setText("CleverParse Progress");
+        titleEl.setText("CleverParse progress");
 
-        this.contentContainer = contentEl.createDiv({ cls: "cleverparse-progress-container" });
-        
-        const summary = this.contentContainer.createEl("h4");
-        summary.setText(`Parsing ${this.totalFiles} document(s)...`);
+        const container = contentEl.createDiv({ cls: "cleverparse-progress-container" });
+        container.createEl("h4", { text: `Parsing ${this.totalFiles} document${this.totalFiles === 1 ? "" : "s"}...` });
 
-        const progressBar = this.contentContainer.createDiv({ cls: "cleverparse-progress-bar" });
+        const progressBar = container.createDiv({
+            cls: "cleverparse-progress-bar",
+            attr: { role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(this.totalFiles), "aria-valuenow": "0", "aria-label": "Parsing progress" },
+        });
         this.progressFill = progressBar.createDiv({ cls: "cleverparse-progress-fill" });
         this.progressFill.style.width = "0%";
 
-        this.logContainer = this.contentContainer.createDiv({ cls: "cleverparse-log", attr: { style: "max-height: 200px; overflow-y: auto; margin: 10px 0; padding: 10px; background: var(--background-secondary); border-radius: 4px;" } });
+        this.logContainer = container.createDiv({ cls: "cleverparse-log", attr: { role: "log", "aria-live": "polite" } });
 
-        new Setting(contentEl)
-            .addButton(btn => {
-                btn.setButtonText("Cancel")
-                   .setWarning()
-                   .onClick(() => {
-                       this.log("Cancelling operation...");
-                       this.onCancel();
-                       this.close();
-                   });
-                this.cancelBtn = btn.buttonEl;
-            });
+        new Setting(contentEl).addButton(btn => {
+            this.cancelBtn = btn;
+            // onClose cancels the rest of the batch if it is still running.
+            btn.setButtonText("Cancel").setWarning().onClick(() => this.close());
+        });
     }
 
     onClose() {
-        const { contentEl } = this;
-        contentEl.empty();
+        // Closing early (Esc or Cancel) stops queued files; the running ones finish.
+        if (this.finished < this.totalFiles) this.onCancel();
+        this.closed = true;
+        this.contentEl.empty();
     }
 
-    updateProgress(percent: number) {
-        if (this.progressFill) {
-            this.progressFill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
-        }
-    }
-
-    log(message: string, isError: boolean = false) {
-        if (!this.logContainer) return;
-        const entryCount = this.logContainer.children.length;
-        const entry = this.logContainer.createDiv({ cls: "cleverparse-log-entry" });
-        if (entryCount <= 10) {
-            entry.style.animationDelay = `${entryCount * 50}ms`;
-        }
-        entry.setText(message);
-        if (isError) {
-            entry.style.color = "var(--text-error)";
-        } else {
-            entry.style.color = "var(--text-muted)";
-        }
+    log(message: string) {
+        if (this.closed || !this.logContainer) return;
+        const entry = this.logContainer.createDiv({ cls: "cleverparse-log-entry", text: message });
+        const index = this.logContainer.children.length;
+        if (index <= 10) entry.style.animationDelay = `${index * 50}ms`;
         this.logContainer.scrollTop = this.logContainer.scrollHeight;
     }
 
-    addSuccessItem(fileName: string, targetPath: string) {
-        this.parsedCount++;
-        this.log(`✅ ${fileName} parsed successfully.`);
-        
-        const percent = (this.parsedCount / this.totalFiles) * 100;
-        this.updateProgress(percent);
-        
-        const entries = this.logContainer.querySelectorAll('.cleverparse-log-entry');
-        const lastEntry = entries[entries.length - 1];
-        if (lastEntry) {
-            lastEntry.classList.add('cleverparse-success-item');
-            const checkmark = lastEntry.querySelector('span');
-            if (checkmark) {
-                setTimeout(() => {
-                    checkmark.classList.add('cleverparse-check-pulse');
-                }, 50);
-            }
-        }
-        
-        const itemRow = this.logContainer.createDiv({ 
-            cls: "cleverparse-success-item",
-            attr: { style: "display: flex; justify-content: space-between; align-items: center; margin-top: 5px;" }
-        });
-        itemRow.style.animationDelay = '100ms';
-        
-        const fileSpan = itemRow.createSpan({ text: `Parsed: ${fileName}` });
-        
-        const openBtn = itemRow.createEl("button", { 
-            text: "Open note", 
-            cls: "mod-cta cleverparse-open-btn cleverparse-open-btn-enter" 
-        });
-        openBtn.style.animationDelay = '200ms';
-        openBtn.style.padding = "4px 12px";
-        openBtn.style.fontSize = "0.8em";
+    addSuccessItem(fileName: string, notePath: string) {
+        this.finished++;
+        if (this.closed || !this.logContainer) return;
+
+        const row = this.logContainer.createDiv({ cls: "cleverparse-result-row cleverparse-success-item" });
+        row.createSpan({ text: `✅ ${fileName}` });
+        const openBtn = row.createEl("button", { text: "Open note", cls: "mod-cta cleverparse-open-btn cleverparse-open-btn-enter" });
         openBtn.onclick = async () => {
-            const file = this.app.vault.getAbstractFileByPath(targetPath);
-            if (file) {
-                await this.app.workspace.getLeaf(true).openFile(file as any);
+            const file = this.app.vault.getAbstractFileByPath(notePath);
+            if (file instanceof TFile) {
+                await this.app.workspace.getLeaf(true).openFile(file);
                 this.close();
             }
         };
-
-        if (this.parsedCount >= this.totalFiles) {
-            this.titleEl.setText("CleverParse Finished");
-            this.cancelBtn.innerText = "Close";
-            this.cancelBtn.className = "mod-cta";
-            this.cancelBtn.onclick = () => this.close();
-        }
+        this.afterItem();
     }
 
     addErrorItem(fileName: string, errorMessage: string) {
-        this.parsedCount++;
-        
-        const percent = (this.parsedCount / this.totalFiles) * 100;
-        this.updateProgress(percent);
-        
-        const entry = this.logContainer.createDiv({ 
-            cls: "cleverparse-log-entry cleverparse-error-item",
-            attr: { style: "color: var(--text-error);" }
-        });
-        entry.setText(`❌ Failed: ${fileName} - ${errorMessage}`);
+        this.finished++;
+        this.failed++;
+        if (this.closed || !this.logContainer) return;
+        this.logContainer.createDiv({ cls: "cleverparse-log-entry cleverparse-error-item", text: `❌ ${fileName}: ${errorMessage}` });
+        this.afterItem();
+    }
+
+    private afterItem() {
+        if (!this.logContainer || !this.progressFill) return;
         this.logContainer.scrollTop = this.logContainer.scrollHeight;
-        
-        if (this.parsedCount >= this.totalFiles) {
-            this.titleEl.setText("CleverParse Finished (with errors)");
-            this.cancelBtn.innerText = "Close";
-            this.cancelBtn.onclick = () => this.close();
+        this.progressFill.style.width = `${(this.finished / this.totalFiles) * 100}%`;
+        this.progressFill.parentElement?.setAttr("aria-valuenow", String(this.finished));
+
+        if (this.finished >= this.totalFiles) {
+            this.titleEl.setText(this.failed > 0 ? "CleverParse finished with errors" : "CleverParse finished");
+            this.cancelBtn?.setButtonText("Close").setCta().buttonEl.removeClass("mod-warning");
         }
     }
 }

@@ -10,20 +10,6 @@ if you want to view the source, please visit the github repository of this plugi
 
 const prod = process.argv[2] === "production";
 
-const cssPlugin = {
-    name: 'css-plugin',
-    setup(build) {
-        build.onLoad({ filter: /\.css$/ }, async (args) => {
-            const fs = await import('fs');
-            const css = fs.readFileSync(args.path, 'utf8');
-            return {
-                contents: `const style = document.createElement('style'); style.textContent = ${JSON.stringify(css)}; document.head.appendChild(style);`,
-                loader: 'js',
-            };
-        });
-    },
-};
-
 esbuild.build({
     banner: {
         js: banner,
@@ -41,6 +27,5 @@ esbuild.build({
     sourcemap: prod ? false : "inline",
     treeShaking: true,
     outfile: "main.js",
-    plugins: [cssPlugin],
     minify: prod,
 }).catch(() => process.exit(1));

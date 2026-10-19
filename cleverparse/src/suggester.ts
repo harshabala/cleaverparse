@@ -1,8 +1,8 @@
 import { TFolder, App, TAbstractFile, AbstractInputSuggest } from "obsidian";
 
 export class FolderSuggest extends AbstractInputSuggest<TFolder> {
-    constructor(app: App, inputEl: HTMLInputElement) {
-        super(app, inputEl);
+    constructor(app: App, private readonly input: HTMLInputElement) {
+        super(app, input);
     }
 
     getSuggestions(query: string): TFolder[] {
@@ -25,9 +25,8 @@ export class FolderSuggest extends AbstractInputSuggest<TFolder> {
     }
 
     selectSuggestion(file: TFolder): void {
-        const inputEl = (this as any).inputEl as HTMLInputElement;
-        inputEl.value = file.path;
-        inputEl.trigger("input");
+        this.input.value = file.path;
+        this.input.trigger("input");
         this.close();
     }
 }
