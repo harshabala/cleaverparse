@@ -7,3 +7,29 @@ export function normalizePath(p: string): string {
 }
 export class Notice { constructor(public message?: string) {} }
 export class FileSystemAdapter { getFullPath(p: string): string { return "/vault/" + p; } }
+
+// UI classes: enough for the plugin to load and run headless in tests.
+export class Modal {
+    constructor(public app: unknown) {}
+    open() { /* not rendered in tests */ }
+    close() { (this as unknown as { onClose?: () => void }).onClose?.(); }
+}
+export class PluginSettingTab { constructor(public app: unknown, public plugin: unknown) {} }
+export class Setting {}
+export class ButtonComponent {}
+export class AbstractInputSuggest {}
+export class Menu {}
+export class Plugin {
+    commands: { id: string; callback?: () => unknown; checkCallback?: (checking: boolean) => unknown }[] = [];
+    data: unknown = null;
+    constructor(public app: unknown, public manifest: { version: string; dir?: string }) {}
+    async loadData() { return this.data; }
+    async saveData(d: unknown) { this.data = d; }
+    addStatusBarItem() {
+        return { setText(t: string) { (this as { text?: string }).text = t; }, classList: { add() {}, remove() {} }, offsetWidth: 0 };
+    }
+    addRibbonIcon() {}
+    addCommand(c: Plugin["commands"][number]) { this.commands.push(c); }
+    registerEvent() {}
+    addSettingTab() {}
+}
