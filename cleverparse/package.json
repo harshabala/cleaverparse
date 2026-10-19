@@ -7,14 +7,18 @@
     "dev": "node esbuild.config.mjs",
     "build": "node esbuild.config.mjs production",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "eslint .",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.1",
     "@types/node": "^20.0.0",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
     "builtin-modules": "^4.0.0",
     "esbuild": "^0.21.0",
+    "eslint": "^9.39.1",
     "obsidian": "^1.12.3",
     "tslib": "^2.6.0",
     "typescript": "^5.0.0",
