@@ -37,13 +37,25 @@ export function getAbsolutePath(app: App, vaultPath: string): string {
  * Finds a working `lit` binary: the configured path first, then `lit` on PATH,
  * then common install locations (Obsidian on macOS does not inherit the shell PATH).
  */
+const detected = new Map<string, string>();
+
 export async function detectLiteParsePath(configuredPath: string): Promise<string> {
     const configured = configuredPath.trim() || "lit";
+    const cached = detected.get(configured);
+    if (cached) return cached;
     const candidates = [configured, "lit", "/opt/homebrew/bin/lit", "/usr/local/bin/lit", "/usr/bin/lit"];
     for (const candidate of Array.from(new Set(candidates))) {
-        if (await runsOk(candidate)) return candidate;
+        if (await runsOk(candidate)) {
+            detected.set(configured, candidate);
+            return candidate;
+        }
     }
     return configured;
+}
+
+/** Forget a detected binary (e.g. after it was not found when running). */
+export function forgetLiteParsePath(): void {
+    detected.clear();
 }
 
 /** Returns the working lit binary and its version, or null when none is found. */

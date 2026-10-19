@@ -1,6 +1,6 @@
 import { execFile } from "child_process";
 import { CleverParseSettings } from "./settings";
-import { detectLiteParsePath } from "./utils";
+import { detectLiteParsePath, forgetLiteParsePath } from "./utils";
 
 const TIMEOUT_MS = 120_000;
 
@@ -94,6 +94,7 @@ function runLiteParse(binary: string, args: string[], workDir?: string): Promise
             }
             const err = error as NodeJS.ErrnoException & { killed?: boolean };
             if (err.code === "ENOENT") {
+                forgetLiteParsePath();
                 reject(new Error(`LiteParse 'lit' was not found (tried "${binary}"). Install it with "npm i -g @llamaindex/liteparse" or set its full path in settings.`));
             } else if (err.killed) {
                 reject(new Error(`LiteParse took longer than ${TIMEOUT_MS / 1000}s and was stopped.`));
