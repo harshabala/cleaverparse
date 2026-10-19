@@ -1,40 +1,11 @@
 # CleverParse
 
-Turns any PDF, Office document, or image into a **Bases-ready** Markdown note using local LiteParse. 
+Turns PDFs, Office documents and images in your Obsidian vault into Markdown notes with Bases-ready properties, using [LiteParse](https://github.com/run-llama/liteparse) on your own machine. Desktop only.
 
-**100% local, no telemetry, no network calls.**
+1. Install LiteParse 1.5 or newer: `npm i -g @llamaindex/liteparse`.
+2. Put `main.js`, `manifest.json` and `styles.css` in `<vault>/.obsidian/plugins/cleverparse/`, reload plugins and enable CleverParse.
+3. Open a PDF and run **CleverParse: Ingest current file**, right-click a file and choose **Ingest this file**, or run **Ingest default folder (batch)** on `_inbox/docs`.
 
-## Features
-- Single file & batch folder ingestion
-- Full text preservation and optional JSON sidecar extraction
-- Integrated automatically with the Obsidian **Bases** plugin
-- Configurable OCR, page markers, and smart property extraction
-- Zero-freeze UI with async queueing
+No telemetry and no network calls from the plugin. The first OCR run for a language lets LiteParse download that language's Tesseract data (about 5 MB), cached in the plugin folder; turn OCR off to avoid it.
 
-## Screenshots
-*(Add screenshot 1 here)*
-*(Add screenshot 2 here)*
-*(Add screenshot 3 here)*
-*(Add screenshot 4 here)*
-
-## Installation
-1. Install LiteParse globally: `npm i -g @llamaindex/liteparse` (or use the pre-compiled binary).
-2. Download the latest release from GitHub and place it in your vault's `.obsidian/plugins/cleverparse/` folder.
-3. In Obsidian → Settings → Community plugins → Reload plugins.
-4. Enable CleverParse.
-
-## Usage
-- **Command Palette:** Run "CleverParse: Ingest current file" while viewing a PDF.
-- **Context Menu:** Right-click any supported file in the file explorer and select "CleverParse: Ingest this file".
-- **Batch Processing:** Run "CleverParse: Ingest folder" to scan the default input folder.
-
-## Bases Integration
-Every note automatically gets rich properties formatted for **Obsidian Bases**, Dataview, and standard queries. Extracted metadata like `parsed_at`, `word_count`, `has_ocr`, `source_file`, and NLP-detected properties are injected natively.
-
-## Privacy
-- **100% Local Processing:** Your documents never leave your machine.
-- **Zero Telemetry:** CleverParse does not track or report any usage data.
-
-## License & Attribution
-Made with ❤️ and respect for LiteParse.  
-This product operates atop the `@llamaindex/liteparse` library, licensed under the Apache License 2.0.
+Full documentation: see the [repository README](../README.md).
