@@ -1,103 +1,98 @@
-import { App, Notice, TFile, TFolder, normalizePath } from "obsidian";
-import { CleverParseSettings } from "./settings";
+import { App, Notice, TFile, TFolder } from "obsidian";
+import { CleverParseSettings, DEFAULT_SETTINGS } from "./settings";
 import { parseDocumentWithLiteParse } from "./parser";
-import { createMarkdownNote } from "./markdown";
+import { createMarkdownNote, targetNotePath } from "./markdown";
 import { getAbsolutePath, isSupportedFile } from "./utils";
 import { ProgressModal } from "./modal";
 
-let isCancelled = false;
+export type ProgressCallback = (status: string, secondsAgo: number, pulse?: boolean) => void;
 
-export async function ingestCurrentFile(app: App, settings: CleverParseSettings, checking: boolean, onProgress?: (status: string, secondsAgo: number, pulse?: boolean) => void): Promise<boolean> {
+export interface IngestContext {
+    settings: CleverParseSettings;
+    /** Plugin version, written to cleverparse_version. */
+    version: string;
+    /** Absolute folder LiteParse runs in (OCR language data is cached there). */
+    workDir?: string;
+    onProgress?: ProgressCallback;
+}
+
+const CONCURRENCY = 4;
+
+export async function ingestCurrentFile(app: App, ctx: IngestContext): Promise<void> {
     const file = app.workspace.getActiveFile();
-    if (!file || !isSupportedFile(file)) return false;
-    if (checking) return true;
-
-    await processBatch(app, [file], settings, onProgress);
-    return true;
+    if (!file || !isSupportedFile(file)) {
+        new Notice("CleverParse: open a PDF, Office document or image first.");
+        return;
+    }
+    await processBatch(app, [file], ctx);
 }
 
-export async function ingestSpecificFile(app: App, file: TFile, settings: CleverParseSettings, onProgress?: (status: string, secondsAgo: number, pulse?: boolean) => void) {
+export async function ingestSpecificFile(app: App, file: TFile, ctx: IngestContext): Promise<void> {
     if (!isSupportedFile(file)) return;
-    await processBatch(app, [file], settings, onProgress);
+    await processBatch(app, [file], ctx);
 }
 
-export async function ingestFolder(app: App, settings: CleverParseSettings, checking: boolean, onProgress?: (status: string, secondsAgo: number, pulse?: boolean) => void): Promise<boolean> {
-    const folderPath = settings.defaultInputFolder || "_inbox/docs";
+export async function ingestFolder(app: App, ctx: IngestContext): Promise<void> {
+    const folderPath = ctx.settings.defaultInputFolder.trim() || DEFAULT_SETTINGS.defaultInputFolder;
     const folder = app.vault.getAbstractFileByPath(folderPath);
     if (!(folder instanceof TFolder)) {
-        new Notice("❌ Default input folder not found. Please set it in settings.");
-        return false;
+        new Notice(`CleverParse: input folder "${folderPath}" not found. Set it in settings.`);
+        return;
     }
-    if (checking) return true;
 
-    const files = folder.children.filter(f => f instanceof TFile && isSupportedFile(f)) as TFile[];
+    const files = folder.children.filter((f): f is TFile => f instanceof TFile && isSupportedFile(f));
     if (files.length === 0) {
-        new Notice("No supported files found in folder.");
-        return true;
+        new Notice(`CleverParse: no supported files in "${folderPath}".`);
+        return;
     }
-
-    await processBatch(app, files, settings, onProgress);
-    return true;
+    await processBatch(app, files, ctx);
 }
 
-async function processBatch(app: App, files: TFile[], settings: CleverParseSettings, onProgress?: (status: string, secondsAgo: number, pulse?: boolean) => void) {
-    isCancelled = false;
-    const modal = new ProgressModal(app, files.length, () => {
-        isCancelled = true;
-    });
+async function processBatch(app: App, files: TFile[], ctx: IngestContext): Promise<void> {
+    const { settings, version, workDir, onProgress } = ctx;
+    let cancelled = false;
+    const modal = new ProgressModal(app, files.length, () => { cancelled = true; });
     modal.open();
 
     const startTime = Date.now();
-    const concurrencyLimit = 4;
     const queue = [...files];
-    const activePromises: Promise<void>[] = [];
+    let succeeded = 0;
+    let failed = 0;
 
     const worker = async () => {
-        while (queue.length > 0 && !isCancelled) {
-            const file = queue.shift()!;
+        while (queue.length > 0 && !cancelled) {
+            const file = queue.shift() as TFile;
             try {
-                modal.log(`Processing: ${file.name}...`);
+                modal.log(`Processing ${file.name}...`);
+                const absolutePath = getAbsolutePath(app, file.path);
+                const result = await parseDocumentWithLiteParse(absolutePath, settings, workDir);
+                const targetPath = targetNotePath(settings.defaultOutputFolder, file);
+                const note = await createMarkdownNote(app, targetPath, file, result, settings, version);
+                succeeded++;
+                modal.addSuccessItem(file.name, note.path);
 
-                const absoluteInputPath = await getAbsolutePath(app, file.path);
-                const parseResult = await parseDocumentWithLiteParse(absoluteInputPath, settings);
-
-                const outputFolder = settings.defaultOutputFolder || "_parsed/docs";
-                const targetFileName = file.basename + ".md";
-                const targetPath = normalizePath(outputFolder + "/" + targetFileName);
-
-                const targetFile = await createMarkdownNote(app, targetPath, file, parseResult, settings);
-
-                modal.addSuccessItem(file.name, targetPath);
-
-                // Auto-open if it was a single file ingest (ribbon/command)
-                if (files.length === 1 && settings.openNoteAfterIngest && targetFile instanceof TFile) {
-                    await app.workspace.getLeaf(true).openFile(targetFile);
+                if (files.length === 1 && settings.openNoteAfterIngest && !cancelled) {
+                    await app.workspace.getLeaf(true).openFile(note);
                 }
-                
-            } catch (err: any) {
-                console.error(err);
-                modal.addErrorItem(file.name, err.message || err.toString());
+            } catch (err) {
+                failed++;
+                const message = err instanceof Error ? err.message : String(err);
+                console.error(`CleverParse: ${file.path}:`, err);
+                modal.addErrorItem(file.name, message);
             }
         }
     };
 
-    // Start workers
-    for (let i = 0; i < Math.min(concurrencyLimit, files.length); i++) {
-        activePromises.push(worker());
-    }
-
-    await Promise.all(activePromises);
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, worker));
 
     const elapsed = Math.floor((Date.now() - startTime) / 1000);
-    if (onProgress) {
-        onProgress(`${files.length} files`, elapsed, true);
-    }
-    
-    if (isCancelled) {
-        new Notice("CleverParse operation cancelled.");
+    onProgress?.(`${succeeded} of ${files.length} files`, elapsed, true);
+
+    if (cancelled) {
+        new Notice(`CleverParse cancelled: ${succeeded} parsed, ${failed} failed, ${files.length - succeeded - failed} skipped.`);
+    } else if (failed > 0) {
+        new Notice(`CleverParse finished with errors: ${succeeded} parsed, ${failed} failed. See the progress window for details.`, 8000);
     } else {
-        new Notice(`✅ CleverParse finished: ${files.length} files in ${elapsed}s`);
+        new Notice(`CleverParse: ${succeeded} file${succeeded === 1 ? "" : "s"} parsed in ${elapsed}s.`);
     }
 }
-
-

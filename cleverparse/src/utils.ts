@@ -1,8 +1,17 @@
-import { App, normalizePath, TFile } from "obsidian";
-import { exec } from "child_process";
+import { App, FileSystemAdapter, TFile } from "obsidian";
+import { execFile } from "child_process";
 import { promisify } from "util";
 
-const execPromise = promisify(exec);
+const execFilePromise = promisify(execFile);
+
+async function runsOk(binary: string): Promise<boolean> {
+    try {
+        await execFilePromise(binary, ["--version"], { timeout: 10_000 });
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 /**
  * Checks if a file extension is supported by CleverParse.
@@ -13,51 +22,37 @@ export function isSupportedFile(file: TFile | string): boolean {
 }
 
 /**
- * Resolves an absolute path on the filesystem from an Obsidian vault path.
+ * Absolute filesystem path for a vault path. Desktop only: LiteParse needs a real file.
+ * (normalizePath must not be used here: it strips the leading "/".)
  */
-export async function getAbsolutePath(app: App, relativePath: string): Promise<string> {
+export function getAbsolutePath(app: App, vaultPath: string): string {
     const adapter = app.vault.adapter;
-    if (typeof (adapter as any).getBasePath === "function") {
-        return normalizePath((adapter as any).getBasePath() + "/" + relativePath);
+    if (!(adapter instanceof FileSystemAdapter)) {
+        throw new Error("CleverParse needs the desktop app: files must be on the local filesystem.");
     }
-    return relativePath;
+    return adapter.getFullPath(vaultPath);
 }
 
 /**
- * Attempts to automatically find the 'lit' binary on macOS if the default fails.
+ * Finds a working `lit` binary: the configured path first, then `lit` on PATH,
+ * then common install locations (Obsidian on macOS does not inherit the shell PATH).
  */
 export async function detectLiteParsePath(configuredPath: string): Promise<string> {
-    const commonPaths = ["/usr/local/bin/lit", "/opt/homebrew/bin/lit", "/usr/bin/lit"];
-    
-    // First check the configured path
-    if (configuredPath !== "lit") {
-        try {
-            await execPromise(`${configuredPath} --version`);
-            return configuredPath;
-        } catch { /* proceed */ }
+    const configured = configuredPath.trim() || "lit";
+    const candidates = [configured, "lit", "/opt/homebrew/bin/lit", "/usr/local/bin/lit", "/usr/bin/lit"];
+    for (const candidate of Array.from(new Set(candidates))) {
+        if (await runsOk(candidate)) return candidate;
     }
+    return configured;
+}
 
-    // Try default 'lit'
+/** Returns the working lit binary and its version, or null when none is found. */
+export async function getLiteParseVersion(configuredPath: string): Promise<{ binary: string; version: string } | null> {
+    const binary = await detectLiteParsePath(configuredPath);
     try {
-        await execPromise(`lit --version`);
-        return "lit";
+        const { stdout } = await execFilePromise(binary, ["--version"], { timeout: 10_000 });
+        return { binary, version: String(stdout).trim() };
     } catch {
-        // Fallback to common macOS binary locations if 'lit' failed
-        for (const p of commonPaths) {
-            try {
-                await execPromise(`${p} --version`);
-                return p;
-            } catch { continue; }
-        }
+        return null;
     }
-    return configuredPath; 
 }
-
-/**
- * Escapes strings for safe inclusion in YAML frontmatter.
- */
-export function yamlEscape(str: string): string {
-    if (!str) return '""';
-    return `"${str.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, " ")}"`;
-}
-
