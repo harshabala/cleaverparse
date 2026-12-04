@@ -1,0 +1,211 @@
+{
+  "$description": "Motion tokens, @keyframes from cleverparse/styles.css, spring physics presets from cleverparse/src/animation.ts, and reduced-motion coverage.",
+  "keyframes": {
+    "cleverparse-btn-enter": [
+      {
+        "source": "cleverparse/styles.css:113",
+        "steps": {
+          "to": "opacity: 1; transform: translateX(0);"
+        }
+      }
+    ],
+    "cleverparse-check-pulse": [
+      {
+        "source": "cleverparse/styles.css:66",
+        "steps": {
+          "0%": "transform: scale(1);",
+          "100%": "transform: scale(1);",
+          "50%": "transform: scale(1.2);"
+        }
+      }
+    ],
+    "cleverparse-fade-in": [
+      {
+        "source": "cleverparse/styles.css:142",
+        "steps": {
+          "to": "opacity: 1;"
+        }
+      }
+    ],
+    "cleverparse-fade-slide-in": [
+      {
+        "source": "cleverparse/styles.css:42",
+        "steps": {
+          "to": "opacity: 1; transform: translateY(0);"
+        }
+      }
+    ],
+    "cleverparse-pop-in": [
+      {
+        "source": "cleverparse/styles.css:54",
+        "steps": {
+          "0%": "transform: scale(0.8); opacity: 0;",
+          "100%": "transform: scale(1); opacity: 1;",
+          "60%": "transform: scale(1.05);"
+        }
+      }
+    ],
+    "cleverparse-pulse": [
+      {
+        "source": "cleverparse/styles.css:125",
+        "steps": {
+          "0%": "color: var(--interactive-accent);",
+          "100%": "color: var(--text-muted);",
+          "50%": "color: var(--interactive-accent);"
+        }
+      }
+    ],
+    "cleverparse-shake": [
+      {
+        "source": "cleverparse/styles.css:77",
+        "steps": {
+          "0%, 100%": "transform: translateX(0);",
+          "20%": "transform: translateX(-4px);",
+          "40%": "transform: translateX(4px);",
+          "60%": "transform: translateX(-2px);",
+          "80%": "transform: translateX(2px);"
+        }
+      }
+    ],
+    "cleverparse-spring-in": [
+      {
+        "source": "cleverparse/styles.css:8",
+        "steps": {
+          "from": "opacity: 0; transform: scale(0.92) translateY(8px);",
+          "to": "opacity: 1; transform: scale(1) translateY(0);"
+        }
+      }
+    ]
+  },
+  "motion_tokens": {
+    "cp-duration-fast": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "100ms",
+          "Obsidian Light": "100ms"
+        }
+      },
+      "$type": "duration",
+      "$value": "100ms",
+      "source": "cleverparse/styles.css:87"
+    },
+    "cp-duration-normal": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "150ms",
+          "Obsidian Light": "150ms"
+        }
+      },
+      "$type": "duration",
+      "$value": "150ms",
+      "source": "cleverparse/styles.css:32"
+    },
+    "cp-duration-pop": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "250ms",
+          "Obsidian Light": "250ms"
+        }
+      },
+      "$type": "duration",
+      "$value": "250ms",
+      "source": "cleverparse/styles.css:51"
+    },
+    "cp-duration-pulse": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "600ms",
+          "Obsidian Light": "600ms"
+        }
+      },
+      "$type": "duration",
+      "$value": "600ms",
+      "source": "cleverparse/styles.css:122"
+    },
+    "cp-duration-shake": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "300ms",
+          "Obsidian Light": "300ms"
+        }
+      },
+      "$type": "duration",
+      "$value": "300ms",
+      "source": "cleverparse/styles.css:74"
+    },
+    "cp-duration-spring-in": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "200ms",
+          "Obsidian Light": "200ms"
+        }
+      },
+      "$type": "duration",
+      "$value": "200ms",
+      "source": "cleverparse/styles.css:5"
+    },
+    "cp-ease-in-out": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "ease-in-out",
+          "Obsidian Light": "ease-in-out"
+        }
+      },
+      "$type": "cubicBezier",
+      "$value": "ease-in-out",
+      "source": "cleverparse/styles.css:134"
+    },
+    "cp-ease-out": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "ease-out",
+          "Obsidian Light": "ease-out"
+        }
+      },
+      "$type": "cubicBezier",
+      "$value": "ease-out",
+      "source": "cleverparse/styles.css:39"
+    },
+    "cp-ease-spring": {
+      "$extensions": {
+        "modes": {
+          "Obsidian Dark": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+          "Obsidian Light": "cubic-bezier(0.34, 1.56, 0.64, 1)"
+        }
+      },
+      "$type": "cubicBezier",
+      "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+      "source": "cleverparse/styles.css:5"
+    }
+  },
+  "reduced_motion_sources": [
+    "cleverparse/src/animation.ts:214",
+    "cleverparse/styles.css:175"
+  ],
+  "springs": {
+    "DEFAULT_SPRING": {
+      "damping": 20,
+      "mass": 1,
+      "source": "cleverparse/src/animation.ts:12",
+      "stiffness": 300
+    },
+    "ELEGANT_SPRING": {
+      "damping": 18,
+      "mass": 1,
+      "source": "cleverparse/src/animation.ts:30",
+      "stiffness": 280
+    },
+    "PLAYFUL_SPRING": {
+      "damping": 15,
+      "mass": 1,
+      "source": "cleverparse/src/animation.ts:18",
+      "stiffness": 300
+    },
+    "SNAPPY_SPRING": {
+      "damping": 25,
+      "mass": 1,
+      "source": "cleverparse/src/animation.ts:24",
+      "stiffness": 350
+    }
+  }
+}

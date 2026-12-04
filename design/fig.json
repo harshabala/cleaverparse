@@ -1,0 +1,17 @@
+{
+  "product": "CleaverParse",
+  "slug": "cleaverparse",
+  "roles": {
+    "bg": "--background-primary",
+    "surface": "--background-secondary",
+    "ink": "--text-normal",
+    "muted": "--text-muted",
+    "accent": "--interactive-accent-text",
+    "onAccent": "--text-on-accent",
+    "border": "--background-modifier-border",
+    "danger": "--text-error",
+    "success": "--text-success"
+  },
+  "screens": [],
+  "states": []
+}

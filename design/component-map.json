@@ -1,0 +1,148 @@
+{
+  "components": {
+    "Progress Bar": {
+      "id": "338351276:11",
+      "source": "cleverparse/src/modal.ts:22-27,cleverparse/styles.css:20-33",
+      "variants": 3
+    },
+    "Button": {
+      "id": "338351276:24",
+      "source": "cleverparse/src/modal.ts:34,59,86,cleverparse/src/settings-tab.ts:34-37,cleverparse/styles.css:86-104",
+      "variants": 6
+    },
+    "Log Entry": {
+      "id": "338351276:29",
+      "source": "cleverparse/src/modal.ts:45-51,70-75,cleverparse/styles.css:36-47,73-83,157-159",
+      "variants": 2
+    },
+    "Result Row": {
+      "id": "338351276:32",
+      "source": "cleverparse/src/modal.ts:53-68,cleverparse/styles.css:50-58,161-167",
+      "variants": 1
+    },
+    "Log Panel": {
+      "id": "338351276:37",
+      "source": "cleverparse/src/modal.ts:29,cleverparse/styles.css:147-155",
+      "variants": 2
+    },
+    "Setting Row — Text Input": {
+      "id": "338351276:44",
+      "source": "cleverparse/src/settings-tab.ts:20-29,54-64,97-105,226-240",
+      "variants": 3
+    },
+    "Setting Row — Toggle": {
+      "id": "338351276:49",
+      "source": "cleverparse/src/settings-tab.ts:42-51,67-95,111-202",
+      "variants": 2
+    },
+    "Setting Row — Button": {
+      "id": "338351276:52",
+      "source": "cleverparse/src/settings-tab.ts:31-37",
+      "variants": 1
+    },
+    "Collapsible Details": {
+      "id": "338351276:57",
+      "source": "cleverparse/src/settings-tab.ts:107-109,cleverparse/styles.css:132-144",
+      "variants": 2
+    },
+    "Folder Suggest Item": {
+      "id": "338351276:62",
+      "source": "cleverparse/src/suggester.ts:23-25",
+      "variants": 2
+    },
+    "Ribbon Icon": {
+      "id": "338351276:67",
+      "source": "cleverparse/src/main.ts:26-28",
+      "variants": 2
+    },
+    "Status Bar Item": {
+      "id": "338351276:74",
+      "source": "cleverparse/src/main.ts:23-24,74-88,cleverparse/styles.css:121-129",
+      "variants": 3
+    },
+    "Context Menu Item": {
+      "id": "338351276:79",
+      "source": "cleverparse/src/main.ts:53-57",
+      "variants": 2
+    },
+    "Notice Toast": {
+      "id": "338351276:86",
+      "source": "cleverparse/src/commands.ts:24,39,45,91-96,cleverparse/src/settings-tab.ts:209-222",
+      "variants": 3
+    }
+  },
+  "screens": {
+    "Progress Modal — Parsing": {
+      "darkId": "338351276:270",
+      "lightId": "338351276:283",
+      "source": "cleverparse/src/modal.ts:15-36"
+    },
+    "Progress Modal — Finished": {
+      "darkId": "338351276:296",
+      "lightId": "338351276:307",
+      "source": "cleverparse/src/modal.ts:84-87"
+    },
+    "Progress Modal — Finished with Errors": {
+      "darkId": "338351276:318",
+      "lightId": "338351276:331",
+      "source": "cleverparse/src/modal.ts:70-87"
+    },
+    "Settings Tab — General & OCR": {
+      "darkId": "338351276:344",
+      "lightId": "338351276:359",
+      "source": "cleverparse/src/settings-tab.ts:16-106"
+    },
+    "Settings Tab — Bases & Smart Properties Expanded": {
+      "darkId": "338351276:374",
+      "lightId": "338351276:385",
+      "source": "cleverparse/src/settings-tab.ts:107-202"
+    },
+    "Folder Suggest Popover": {
+      "darkId": "338351276:396",
+      "lightId": "338351276:405",
+      "source": "cleverparse/src/suggester.ts:3-32"
+    },
+    "File Context Menu": {
+      "darkId": "338351276:414",
+      "lightId": "338351276:423",
+      "source": "cleverparse/src/main.ts:50-60"
+    },
+    "Command Palette": {
+      "darkId": "338351276:432",
+      "lightId": "338351276:441",
+      "source": "cleverparse/src/main.ts:31-48"
+    },
+    "Ribbon & Status Bar": {
+      "darkId": "338351276:450",
+      "lightId": "338351276:461",
+      "source": "cleverparse/src/main.ts:23-28,81-88"
+    },
+    "Obsidian Notices": {
+      "darkId": "338351276:472",
+      "lightId": "338351276:483",
+      "source": "cleverparse/src/commands.ts:24,39,45,91-96"
+    }
+  },
+  "flows": {
+    "Flow 1: Ingest Current File (Ribbon)": {
+      "steps": 4,
+      "source": "cleverparse/src/main.ts:26-28,cleverparse/src/commands.ts:21-28,51-97"
+    },
+    "Flow 2: Ingest Specific File (Context Menu)": {
+      "steps": 3,
+      "source": "cleverparse/src/main.ts:50-60,cleverparse/src/commands.ts:30-33,51-97"
+    },
+    "Flow 3: Batch Folder Ingest & Error Recovery": {
+      "steps": 4,
+      "source": "cleverparse/src/main.ts:42-48,cleverparse/src/commands.ts:35-49,51-97"
+    },
+    "Flow 4: Configure Settings & Folder Autocomplete": {
+      "steps": 3,
+      "source": "cleverparse/src/settings-tab.ts:16-240,cleverparse/src/suggester.ts:3-32"
+    },
+    "Flow 5: Check LiteParse Installation": {
+      "steps": 2,
+      "source": "cleverparse/src/settings-tab.ts:31-37,206-224"
+    }
+  }
+}
