@@ -1,11 +1,43 @@
+# OS / editor
 .DS_Store
+.idea/
+.vscode/
 xcuserdata/
 *.xcuserstate
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node / build
+node_modules/
+dist/
+build/
+coverage/
 *.tsbuildinfo
-.claude/launch.json
+*.log
+npm-debug.log*
+
+# Python (design/tools)
+.venv/
+__pycache__/
+
+# Local agent / tool folders
+.claude/
+.worktrees*/
+.aistudio/
 .superpowers/
+.brand-preview/
+
+# App state written by local tooling
 data/app-state.json
 data/app-state.json.lock
 storage/logs/
-node_modules/
+
+# LiteParse / Tesseract OCR language data cached in the plugin folder
 *.traineddata
+
+# Note: cleverparse/main.js is committed on purpose (Obsidian plugin bundle).
