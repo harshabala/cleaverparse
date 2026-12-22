@@ -1,8 +1,54 @@
 # CleverParse
 
-An Obsidian plugin that turns PDFs, Office documents and images in your vault into Markdown notes, with properties that make each note a row in the core **Bases** plugin (and Dataview). Parsing is done on your machine by [LiteParse](https://github.com/run-llama/liteparse) (`@llamaindex/liteparse`), which the plugin runs as a local process. Desktop only.
+> An Obsidian plugin that turns the PDFs, Office documents and images in your vault into Bases-ready Markdown notes, parsed locally.
 
-The plugin source lives in [`cleverparse/`](cleverparse/); the repository root holds the product brief ([PRODUCT.md](PRODUCT.md)), design philosophy ([SOUL.md](SOUL.md)) and [docs/](docs/).
+[![CI](https://github.com/harshabala/cleaverparse/actions/workflows/ci.yml/badge.svg)](https://github.com/harshabala/cleaverparse/actions/workflows/ci.yml)
+![License](https://img.shields.io/badge/license-MIT-gray)
+![Obsidian](https://img.shields.io/badge/Obsidian-1.6%2B_desktop-7C3AED?logo=obsidian&logoColor=white)
+
+<!-- TODO: hero screenshot or GIF of an ingest in Obsidian (e.g. docs/screenshots/ingest.gif). No in-app screenshot exists yet. -->
+
+CleverParse turns PDFs, Office documents and images in your vault into Markdown notes, with properties that make each note a row in the core **Bases** plugin (and Dataview). Parsing is done on your machine by [LiteParse](https://github.com/run-llama/liteparse) (`@llamaindex/liteparse`), which the plugin runs as a local process. Desktop only.
+
+The plugin source lives in [`cleverparse/`](cleverparse/); the repository root holds the product brief ([PRODUCT.md](PRODUCT.md)), design philosophy ([SOUL.md](SOUL.md)), [docs/](docs/) and a design-system capture in [design/](design/).
+
+## What it does
+
+- Parses one file or a whole inbox folder with the local LiteParse CLI (`lit`), with optional OCR.
+- Writes one Markdown note per document, with the text optionally split into `## Page N` sections.
+- Adds frontmatter properties (source, page count, word count, OCR flag, confidence) so notes work as Bases / Dataview rows and as clean input for LLM tools.
+
+## Features
+
+| Feature | Details |
+|---|---|
+| Single-file ingest | Command palette, ribbon icon, or right-click **Ingest this file** |
+| Batch ingest | Every supported file in the input folder, four at a time, cancellable progress window |
+| File types | pdf, doc, docx, ppt, pptx, xls, xlsx, jpg, jpeg, png, tiff |
+| Bases-ready properties | `title`, `source_file`, `source_path`, `parsed_at`, `page_count`, `word_count`, `has_ocr`, `confidence_score` and more |
+| Safe re-ingest | Merge mode updates only CleverParse properties; overwrite mode replaces the note |
+| OCR | On/off and Tesseract language codes (`eng`, `fra`, `eng+fra`) |
+| Extras | JSON sidecar with raw LiteParse output, optional Templater template, page markers |
+| Local only | No network calls, no telemetry; `lit` runs via `execFile` with no shell |
+
+## Quick start
+
+```bash
+# 1. Install LiteParse (1.5 or newer)
+npm i -g @llamaindex/liteparse
+
+# 2. Build the plugin
+git clone https://github.com/harshabala/cleaverparse.git
+cd cleaverparse/cleverparse
+npm install
+npm run build
+
+# 3. Install into a vault
+mkdir -p "<vault>/.obsidian/plugins/cleverparse"
+cp main.js manifest.json styles.css "<vault>/.obsidian/plugins/cleverparse/"
+```
+
+Then in Obsidian: Settings, Community plugins, reload, enable **CleverParse**, open a PDF and run **CleverParse: Ingest current file**.
 
 ## Requirements
 
@@ -92,6 +138,53 @@ cleverparse/src/animation.ts     Spring helpers (not used yet; see docs/superpow
 cleverparse/styles.css           Plugin styles (loaded by Obsidian)
 ```
 
+## Architecture
+
+```mermaid
+flowchart LR
+    U[User: command, ribbon,<br/>context menu, batch] --> M[main.ts<br/>plugin entry]
+    M --> C[commands.ts<br/>batch runner + progress modal]
+    C --> P[parser.ts]
+    P -- "execFile(lit, args)<br/>no shell" --> L[(LiteParse CLI<br/>lit, local process)]
+    L -- "JSON {pages:[{page,text,textItems}]}" --> P
+    P --> MD[markdown.ts<br/>frontmatter + note body + merge]
+    MD -- "vault API" --> V[(Obsidian vault<br/>_parsed/docs/*.md)]
+    V --> B[Bases / Dataview / LLM tools]
+    S[settings.ts + settings-tab.ts] -.-> P
+    S -.-> MD
+```
+
+## Tech stack
+
+| Layer | Tech |
+|---|---|
+| Plugin | TypeScript, Obsidian plugin API (desktop, `minAppVersion` 1.6.0) |
+| Parsing | LiteParse CLI `lit` 1.5 (tested with 1.5.1), Tesseract OCR via LiteParse |
+| Build | esbuild (bundles to `cleverparse/main.js`) |
+| Quality | `tsc`, ESLint 9 (flat config), Vitest with an `obsidian` stub |
+| CI | GitHub Actions: `npm run check` on Ubuntu, Node 22 |
+
+## Status / roadmap
+
+Working and tested outside the app: the parser, note building, merge logic and a full batch ingest run against a stubbed Obsidian API (Vitest; integration tests need `lit` and macOS `cupsfilter`). See [docs/plans/2026-10-19-path-to-10.md](docs/plans/2026-10-19-path-to-10.md) for the full review.
+
+Not done yet:
+
+- [ ] Manual QA inside Obsidian desktop, and README screenshots.
+- [ ] Real `author` / `authorUrl` in `manifest.json` (still placeholders).
+- [ ] Community-plugin release layout: `manifest.json` and `versions.json` at the repo root and a GitHub release with `main.js`, `manifest.json`, `styles.css`.
+- [ ] Product decisions: drop or keep the title/author/date/language toggles that LiteParse 1.5 cannot fill; re-ingest policy for the note body; naming when `report.pdf` and `report.docx` share a folder.
+- [ ] Decide on the unused spring animation module (`src/animation.ts`, see [docs/superpowers/](docs/superpowers/)).
+- [ ] Verify the Templater integration against current Templater.
+
+## Credits
+
+- [LiteParse](https://github.com/run-llama/liteparse) by The LlamaIndex Project (Apache-2.0) does the parsing. It is installed separately and run as a process, not bundled. See [NOTICE.md](NOTICE.md).
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report issues and the threat model.
+
 ## License
 
-Apache License 2.0 (`cleverparse/LICENSE`). `cleverparse/NOTICE.md` credits LiteParse (The LlamaIndex Project, Apache-2.0).
+[MIT](LICENSE) (c) 2026 Harsha Balakrishnan.
